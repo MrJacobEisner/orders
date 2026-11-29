@@ -1,0 +1,36 @@
+SAME  POST /orders (201)
+SAME  POST /orders (201)
+SAME  GET /orders (200)
+SAME  GET /orders?page=1&size=1&sort=date,desc (200)
+SAME  GET /orders?page=5&size=1 (200)
+SAME  GET /orders?page=-1&size=0 (200)
+SAME  GET /orders/search/customerId?custId=57a98d98e4b00679b4a830b2&sort=date (200)
+SAME  GET /orders/search/customerId?custId=nobody (200)
+SAME  GET /orders/search/customerId (200)
+SAME  GET /orders/search (200)
+SAME  GET /orders/000000000000000000000000 (404)
+SAME  GET /orders/xyz (404)
+SAME  GET / (200)
+SAME  GET /profile (200)
+SAME  GET /profile/orders (200)
+SAME  GET /foo (404)
+SAME  POST /orders (406)
+SAME  POST /orders (406)
+SAME  POST /orders (406)
+DIFF  POST /orders
+      --- /tmp/rc-compat/post-badjson-status.java	2026-11-29 01:53:32.330983295 +0000
+      +++ /tmp/rc-compat/post-badjson-status.rust	2026-11-29 01:53:32.340282984 +0000
+      @@ -1,2 +1,2 @@
+       400 application/hal+json;charset=UTF-8
+      -{"timestamp":TS,"status":400,"error":"Bad Request","exception":"org.springframework.http.converter.HttpMessageNotReadableException","message":"Could not read document: Unrecognized token 'notjson': was expecting 'null', 'true', 'false' or NaN\n at [Source: java.io.PushbackInputStream@2cf363a3; line: 1, column: 15]; nested exception is com.fasterxml.jackson.core.JsonParseException: Unrecognized token 'notjson': was expecting 'null', 'true', 'false' or NaN\n at [Source: java.io.PushbackInputStream@2cf363a3; line: 1, column: 15]","path":"/orders"}
+      \ No newline at end of file
+      +{"timestamp":TS,"status":400,"error":"Bad Request","exception":"org.springframework.http.converter.HttpMessageNotReadableException","message":"Could not read document: expected ident at line 1 column 2","path":"/orders"}
+      \ No newline at end of file
+SAME  POST /orders (400)
+SAME  POST /orders (500)
+SAME  POST /orders (500)
+SAME  POST /orders (406)
+SAME  GET /orders/{id}
+health java: {"health":[{"service":"orders","status":"OK","date":"DATE"},{"service":"orders-db","status":"OK","date":"DATE"}]}
+health rust: {"health":[{"service":"orders","status":"OK","date":"DATE"},{"service":"orders-db","status":"OK","date":"DATE"}]}
+RESULT: 24 identical, 1 different (raw outputs in /tmp/rc-compat)

@@ -1,0 +1,46 @@
+$ ORDERS_TEST_MONGO=127.0.0.1:18210 cargo test
+
+running 13 tests
+test app::tests::base_url_from_headers ... ok
+test app::tests::total_uses_java_float_arithmetic ... ok
+test app::tests::parse_id_like_java_regex ... ok
+test app::tests::sort_parsing ... ok
+test json::tests::floats_render_like_java ... ok
+test json::tests::lenient_getters ... ok
+test config::tests::args_override_env ... ok
+test config::tests::defaults_match_java ... ok
+test json::tests::pretty_matches_jackson ... ok
+test model::tests::bson_layout_matches_spring ... ok
+test model::tests::hal_omits_ids_and_adds_links ... ok
+test model::tests::item_defaults_follow_java ... ok
+test model::tests::json_field_order_and_ids ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 8 tests
+test post_rejects_unreadable_bodies ... ok
+test post_requires_all_links ... ok
+test payment_declined_is_406_with_message ... ok
+test unknown_route_and_method ... ok
+test static_hal_documents ... ok
+test full_order_lifecycle_with_mongo ... ok
+test health_reports_db_error_and_metrics_record_requests ... ok
+test upstream_errors_and_timeouts_are_500 ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.06s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+$ cargo clippy --all-targets -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.51s
+$ cargo fmt --check
+ok

@@ -1,0 +1,52 @@
+# Cross-read check: each DB now holds 2 Java-written + 2 Rust-written orders
+GET /orders (Java service) vs (Rust service): IDENTICAL
+orders seen by Java: 4, by Rust: 4
+
+# Raw documents in mongo:4.4 (first: oldest order in the Java DB = Java-written; second: newest order in the Rust DB = Rust-written)
+{
+	"_id" : ObjectId("6b0b859b19bcf900065bc4a5"),
+	"_class" : "works.weave.socks.orders.entities.CustomerOrder",
+	"customerId" : "57a98d98e4b00679b4a830b2",
+	"customer" : {
+		"_id" : null,
+		"firstName" : "User",
+		"lastName" : "Name",
+		"username" : "user",
+		"addresses" : [ ],
+		"cards" : [ ]
+	},
+	"address" : {
+		"_id" : null,
+		"number" : "246",
+		"street" : "Whitelees Road",
+		"city" : "Glasgow",
+		"postcode" : "G67 3DL",
+		"country" : "United Kingdom"
+	},
+	"card" : {
+		"_id" : null,
+		"longNum" : "5544154011345918",
+		"expires" : "08/19",
+		"ccv" : "958"
+	},
+	"items" : [
+		{
+			"_id" : ObjectId("6b0b80cc3a871a0007c32f27"),
+			"itemId" : "3395a43e-2d88-40de-b95f-e00e1502085b",
+			"quantity" : 1,
+			"unitPrice" : 18
+		},
+		{
+			"_id" : ObjectId("6b0b80d33a871a0007c32f28"),
+			"itemId" : "510a0d7e-8e83-4193-b483-e27e09ddc34d",
+			"quantity" : 2,
+			"unitPrice" : 15
+		}
+	],
+	"shipment" : {
+		"_id" : "4b2ff2d8-df38-4d7d-ab7c-2f566ede0b42",
+		"name" : "57a98d98e4b00679b4a830b2"
+	},
+	"date" : ISODate("2026-11-29T01:53:31.607Z"),
+	"total" : 52.98999786376953
+}
