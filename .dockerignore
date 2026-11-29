@@ -1,0 +1,12 @@
+target
+.git
+.github
+*.md
+Orders-flow.png
+test
+api-spec
+*.jar
+.idea
+.gitignore
+.travis.yml
+docker-compose-zipkin.yml
