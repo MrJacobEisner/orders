@@ -400,3 +400,72 @@ async fn health_reports_database_state_and_metrics_record_routes() {
     ));
     assert!(metrics.contains(r#"route="/orders",service="orders",status_code="500""#));
 }
+
+#[tokio::test]
+async fn head_and_options_follow_spring_data_rest() {
+    let h = harness(100.0).await;
+    let id = h.place(CUSTOMER_ID).await.json()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let send = |method: &str, uri: &str| {
+        let req = Request::builder()
+            .method(method)
+            .uri(uri)
+            .header("host", "orders")
+            .body(Body::empty())
+            .unwrap();
+        h.app.clone().oneshot(req)
+    };
+    let header = |res: &axum::response::Response, name: &str| {
+        res.headers()
+            .get_all(name)
+            .iter()
+            .map(|v| v.to_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+            .join("|")
+    };
+
+    let res = send("HEAD", "/orders?page=1&size=2").await.unwrap();
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        header(&res, "link"),
+        "<http://orders/orders?page=1&size=2>;rel=\"self\",<http://orders/profile/orders>;rel=\"profile\",<http://orders/orders/search>;rel=\"search\""
+    );
+    let res = send("HEAD", &format!("/orders/{id}")).await.unwrap();
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        header(&res, "link"),
+        format!(
+            "<http://orders/orders/{id}>;rel=\"self\",<http://orders/orders/{id}>;rel=\"order\""
+        )
+    );
+    let res = send("HEAD", "/orders/000000000000000000000000")
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    assert_eq!(
+        send("HEAD", "/").await.unwrap().status(),
+        StatusCode::NO_CONTENT
+    );
+    let res = send("HEAD", "/health").await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(
+        header(&res, "content-type"),
+        "application/json;charset=UTF-8"
+    );
+
+    let res = send("OPTIONS", "/orders").await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(header(&res, "allow"), "GET,POST,HEAD,OPTIONS");
+    let res = send("OPTIONS", &format!("/orders/{id}")).await.unwrap();
+    assert_eq!(header(&res, "allow"), "DELETE,GET,HEAD,PUT,OPTIONS,PATCH");
+    assert_eq!(
+        header(&res, "accept-patch"),
+        "application/merge-patch+json|application/json-patch+json|application/json"
+    );
+    let res = send("OPTIONS", "/").await.unwrap();
+    assert_eq!(header(&res, "allow"), "GET,HEAD");
+    let res = send("OPTIONS", "/profile/orders").await.unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_ACCEPTABLE);
+}

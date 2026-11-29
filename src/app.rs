@@ -80,43 +80,57 @@ async fn dispatch(State(state): State<AppState>, request: Request) -> Response {
         path: &raw_path,
     };
 
-    let (route, mut response) = match (&method, segments.as_slice()) {
-        (&Method::GET, []) => (Some("/"), ctx.root()),
-        (&Method::GET, ["health"]) => (Some("/health"), ctx.health().await),
-        (&Method::GET, ["metrics"]) => (None, ctx.metrics()),
-        (&Method::POST, ["orders"]) => {
-            let body = axum::body::to_bytes(body, MAX_BODY)
-                .await
-                .unwrap_or_default();
-            (Some("/orders"), ctx.new_order(body).await)
-        }
-        (&Method::GET, ["orders"]) => (Some("/orders"), ctx.list().await),
-        (&Method::GET, ["orders", "search"]) => (Some("/{repository}/{id}"), ctx.search_links()),
-        (&Method::GET, ["orders", "search", "customerId"]) => (
-            Some("/{repository}/{id}/{property}"),
-            ctx.find_by_customer_id().await,
-        ),
-        (&Method::GET, ["orders", "search", _]) => (
-            Some("/{repository}/{id}/{property}"),
-            empty(StatusCode::NOT_FOUND),
-        ),
-        (&Method::GET, ["orders", id]) => (Some("/{repository}/{id}"), ctx.get_order(id).await),
-        (&Method::DELETE, ["orders", id]) => {
-            (Some("/{repository}/{id}"), ctx.delete_order(id).await)
-        }
-        // The Java entity cannot be deserialised by Spring Data REST (conflicting `setItems`
-        // overloads), so PUT on an item resource always failed with 400; keep that contract.
-        (&Method::PUT, ["orders", _]) => (Some("/{repository}/{id}"), ctx.put_unsupported()),
-        (&Method::GET, ["orders", _, _]) => (
-            Some("/{repository}/{id}/{property}"),
-            empty(StatusCode::NOT_FOUND),
-        ),
-        (&Method::GET, ["profile"]) => (Some("/profile"), ctx.profile()),
-        (&Method::GET, ["profile", "orders"]) => (Some("/profile/{repository}"), ctx.alps()),
-        _ => (
+    let (route, mut response) = match (&parts.method, segments.as_slice()) {
+        (&Method::OPTIONS, _) if allowed_methods(&segments).is_some() => (
             None,
-            ctx.error(StatusCode::NOT_FOUND, None, "No message available"),
+            options(allowed_methods(&segments).unwrap_or_default()),
         ),
+        (&Method::OPTIONS, ["profile", "orders"]) => (None, ctx.not_acceptable()),
+        (&Method::HEAD, [] | ["orders", "search"] | ["orders", "search", "customerId"]) => {
+            (None, empty(StatusCode::NO_CONTENT))
+        }
+        (&Method::HEAD, ["orders"]) => (Some("/orders"), ctx.head_collection()),
+        (&Method::HEAD, ["orders", id]) => (Some("/{repository}/{id}"), ctx.head_order(id).await),
+        _ => match (&method, segments.as_slice()) {
+            (&Method::GET, []) => (Some("/"), ctx.root()),
+            (&Method::GET, ["health"]) => (Some("/health"), ctx.health().await),
+            (&Method::GET, ["metrics"]) => (None, ctx.metrics()),
+            (&Method::POST, ["orders"]) => {
+                let body = axum::body::to_bytes(body, MAX_BODY)
+                    .await
+                    .unwrap_or_default();
+                (Some("/orders"), ctx.new_order(body).await)
+            }
+            (&Method::GET, ["orders"]) => (Some("/orders"), ctx.list().await),
+            (&Method::GET, ["orders", "search"]) => {
+                (Some("/{repository}/{id}"), ctx.search_links())
+            }
+            (&Method::GET, ["orders", "search", "customerId"]) => (
+                Some("/{repository}/{id}/{property}"),
+                ctx.find_by_customer_id().await,
+            ),
+            (&Method::GET, ["orders", "search", _]) => (
+                Some("/{repository}/{id}/{property}"),
+                empty(StatusCode::NOT_FOUND),
+            ),
+            (&Method::GET, ["orders", id]) => (Some("/{repository}/{id}"), ctx.get_order(id).await),
+            (&Method::DELETE, ["orders", id]) => {
+                (Some("/{repository}/{id}"), ctx.delete_order(id).await)
+            }
+            // The Java entity cannot be deserialised by Spring Data REST (conflicting `setItems`
+            // overloads), so PUT on an item resource always failed with 400; keep that contract.
+            (&Method::PUT, ["orders", _]) => (Some("/{repository}/{id}"), ctx.put_unsupported()),
+            (&Method::GET, ["orders", _, _]) => (
+                Some("/{repository}/{id}/{property}"),
+                empty(StatusCode::NOT_FOUND),
+            ),
+            (&Method::GET, ["profile"]) => (Some("/profile"), ctx.profile()),
+            (&Method::GET, ["profile", "orders"]) => (Some("/profile/{repository}"), ctx.alps()),
+            _ => (
+                None,
+                ctx.error(StatusCode::NOT_FOUND, None, "No message available"),
+            ),
+        },
     };
 
     response.headers_mut().insert(
@@ -133,6 +147,48 @@ async fn dispatch(State(state): State<AppState>, request: Request) -> Response {
         );
     }
     response
+}
+
+/// Spring's `OPTIONS` answers: the `Allow` header of each mapped resource.
+fn allowed_methods(segments: &[&str]) -> Option<&'static str> {
+    Some(match segments {
+        [] | ["health"] => "GET,HEAD",
+        ["orders"] => "GET,POST,HEAD,OPTIONS",
+        ["orders", "search"] | ["orders", "search", "customerId"] | ["profile"] => "GET",
+        ["orders", _] => "DELETE,GET,HEAD,PUT,OPTIONS,PATCH",
+        ["metrics"] => "GET, HEAD, POST, TRACE, OPTIONS",
+        _ => return None,
+    })
+}
+
+fn options(allow: &'static str) -> Response {
+    let mut builder = Response::builder()
+        .status(StatusCode::OK)
+        .header(header::ALLOW, allow);
+    if allow.contains("PATCH") {
+        for patch in [
+            "application/merge-patch+json",
+            "application/json-patch+json",
+            "application/json",
+        ] {
+            builder = builder.header("accept-patch", patch);
+        }
+    }
+    builder.body(Body::empty()).expect("valid response")
+}
+
+/// Spring Data REST answers `HEAD` on repository resources with `204` and the resource links.
+fn head_links(links: &[(String, &str)]) -> Response {
+    let value = links
+        .iter()
+        .map(|(href, rel)| format!("<{href}>;rel=\"{rel}\""))
+        .collect::<Vec<_>>()
+        .join(",");
+    Response::builder()
+        .status(StatusCode::NO_CONTENT)
+        .header(header::LINK, value)
+        .body(Body::empty())
+        .expect("valid response")
 }
 
 fn respond(status: StatusCode, content_type: &'static str, body: String) -> Response {
@@ -280,6 +336,39 @@ impl Ctx<'_> {
             Ok(None) => empty(StatusCode::NOT_FOUND),
             Err(e) => self.storage_error(e),
         }
+    }
+
+    fn head_collection(&self) -> Response {
+        let base = self.base();
+        let query = self.query.map(|q| format!("?{q}")).unwrap_or_default();
+        head_links(&[
+            (format!("{base}/orders{query}"), "self"),
+            (format!("{base}/profile/orders"), "profile"),
+            (format!("{base}/orders/search"), "search"),
+        ])
+    }
+
+    async fn head_order(&self, id: &str) -> Response {
+        match self.store().find_by_id(id).await {
+            Ok(Some(_)) => {
+                let href = format!("{}/orders/{id}", self.base());
+                head_links(&[(href.clone(), "self"), (href, "order")])
+            }
+            Ok(None) => empty(StatusCode::NOT_FOUND),
+            Err(e) => self.storage_error(e),
+        }
+    }
+
+    fn not_acceptable(&self) -> Response {
+        let mut response = self.error(
+            StatusCode::NOT_ACCEPTABLE,
+            Some("org.springframework.web.HttpMediaTypeNotAcceptableException"),
+            "Could not find acceptable representation",
+        );
+        response
+            .headers_mut()
+            .insert(header::CONTENT_TYPE, HeaderValue::from_static(HAL_JSON));
+        response
     }
 
     async fn delete_order(&self, id: &str) -> Response {
