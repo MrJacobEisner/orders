@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
+# Build the orders Docker image (Rust multi-stage Dockerfile).
+set -euo pipefail
 
 IMAGE=orders
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+CODE_DIR=$(cd "$SCRIPT_DIR/.." && pwd)
 
-set -ev
-
-SCRIPT_DIR=$(dirname "$0")
-
-if [[ -z "$GROUP" ]] ; then
+if [[ -z "${GROUP:-}" ]]; then
     echo "Cannot find GROUP env var"
     exit 1
 fi
 
-if [[ -z "$COMMIT" ]] ; then
+if [[ -z "${COMMIT:-}" ]]; then
     echo "Cannot find COMMIT env var"
     exit 1
 fi
@@ -21,12 +21,7 @@ if [[ "$(uname)" == "Darwin" ]]; then
 else
     DOCKER_CMD="sudo docker"
 fi
-CODE_DIR=$(cd $SCRIPT_DIR/..; pwd)
-echo $CODE_DIR
-$DOCKER_CMD run --rm -v $HOME/.m2:/root/.m2 -v $CODE_DIR:/usr/src/mymaven -w /usr/src/mymaven maven:3.2-jdk-8 mvn -DskipTests package
 
-cp -r $CODE_DIR/docker $CODE_DIR/target/docker/
-cp -r $CODE_DIR/target/*.jar $CODE_DIR/target/docker/${IMAGE}
-
-REPO=${GROUP}/${IMAGE}
-    $DOCKER_CMD build -t ${REPO}:${COMMIT} $CODE_DIR/target/docker/${IMAGE};
+REPO="${GROUP}/${IMAGE}"
+echo "Building ${REPO}:${COMMIT} from ${CODE_DIR}"
+$DOCKER_CMD build -t "${REPO}:${COMMIT}" -f "${CODE_DIR}/Dockerfile" "${CODE_DIR}"
