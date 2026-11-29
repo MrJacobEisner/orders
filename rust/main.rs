@@ -261,7 +261,7 @@ async fn create_order(
     }
 
     let (customer, address, card, items): (Value, Value, Value, Vec<Item>) = tokio::try_join!(
-        request_json(app.http.get(customer_url)),
+        request_json(app.http.get(customer_url.as_str())),
         request_json(app.http.get(address_url)),
         request_json(app.http.get(card_url)),
         request_json(app.http.get(items_url)),
@@ -280,7 +280,7 @@ async fn create_order(
     );
     let card = selected(&card, &["id", "longNum", "expires", "ccv"]);
 
-    let payment: PaymentResponse = request_json(app.http.post(app.payment).json(&json!({
+    let payment: PaymentResponse = request_json(app.http.post(app.payment.as_str()).json(&json!({
         "customer": customer, "address": address, "card": card, "amount": total,
     })))
     .await?;
@@ -289,7 +289,7 @@ async fn create_order(
     }
 
     let shipment_id = Uuid::new_v4().to_string();
-    let shipment: Value = request_json(app.http.post(app.shipping).json(&json!({
+    let shipment: Value = request_json(app.http.post(app.shipping.as_str()).json(&json!({
         "id": shipment_id, "name": customer_id,
     })))
     .await?;

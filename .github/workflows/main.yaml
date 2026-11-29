@@ -16,6 +16,17 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+      - name: Package test binary
+        if: github.event_name == 'pull_request'
+        run: |
+          cargo build --locked
+          strip -o orders-linux-x86_64 target/debug/orders
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: orders-linux-x86_64
+          path: orders-linux-x86_64
+          retention-days: 7
       - run: docker build -f docker/orders/Dockerfile -t orders:ci .
       - name: Publish Docker image
         if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/master'
