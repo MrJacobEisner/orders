@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 
-IMAGE=orders
-
 set -ev
 
 SCRIPT_DIR=$(dirname "$0")
@@ -16,17 +14,9 @@ if [[ -z "$COMMIT" ]] ; then
     exit 1
 fi
 
-if [[ "$(uname)" == "Darwin" ]]; then
-    DOCKER_CMD=docker
-else
-    DOCKER_CMD="sudo docker"
-fi
-CODE_DIR=$(cd $SCRIPT_DIR/..; pwd)
-echo $CODE_DIR
-$DOCKER_CMD run --rm -v $HOME/.m2:/root/.m2 -v $CODE_DIR:/usr/src/mymaven -w /usr/src/mymaven maven:3.2-jdk-8 mvn -DskipTests package
-
-cp -r $CODE_DIR/docker $CODE_DIR/target/docker/
-cp -r $CODE_DIR/target/*.jar $CODE_DIR/target/docker/${IMAGE}
-
-REPO=${GROUP}/${IMAGE}
-    $DOCKER_CMD build -t ${REPO}:${COMMIT} $CODE_DIR/target/docker/${IMAGE};
+CODE_DIR=$(cd "$SCRIPT_DIR/.."; pwd)
+docker build \
+    --build-arg BUILD_VERSION="$COMMIT" \
+    --build-arg COMMIT="$COMMIT" \
+    --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    -t "${GROUP}/orders:${COMMIT}" "$CODE_DIR"

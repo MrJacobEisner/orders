@@ -1,0 +1,93 @@
+{
+  "alps" : {
+    "version" : "1.0",
+    "descriptors" : [ {
+      "id" : "order-representation",
+      "href" : "{base}/profile/orders",
+      "descriptors" : [ {
+        "name" : "customerId",
+        "type" : "SEMANTIC"
+      }, {
+        "name" : "customer",
+        "type" : "SEMANTIC"
+      }, {
+        "name" : "address",
+        "type" : "SEMANTIC"
+      }, {
+        "name" : "card",
+        "type" : "SEMANTIC"
+      }, {
+        "name" : "items",
+        "type" : "SEMANTIC"
+      }, {
+        "name" : "shipment",
+        "type" : "SEMANTIC"
+      }, {
+        "name" : "date",
+        "type" : "SEMANTIC"
+      }, {
+        "name" : "total",
+        "type" : "SEMANTIC"
+      } ]
+    }, {
+      "id" : "create-customerOrders",
+      "name" : "customerOrders",
+      "type" : "UNSAFE",
+      "rt" : "#order-representation"
+    }, {
+      "id" : "get-customerOrders",
+      "name" : "customerOrders",
+      "type" : "SAFE",
+      "rt" : "#order-representation",
+      "descriptors" : [ {
+        "name" : "page",
+        "doc" : {
+          "value" : "The page to return.",
+          "format" : "TEXT"
+        },
+        "type" : "SEMANTIC"
+      }, {
+        "name" : "size",
+        "doc" : {
+          "value" : "The size of the page to return.",
+          "format" : "TEXT"
+        },
+        "type" : "SEMANTIC"
+      }, {
+        "name" : "sort",
+        "doc" : {
+          "value" : "The sorting criteria to use to calculate the content of the page.",
+          "format" : "TEXT"
+        },
+        "type" : "SEMANTIC"
+      } ]
+    }, {
+      "id" : "patch-order",
+      "name" : "order",
+      "type" : "UNSAFE",
+      "rt" : "#order-representation"
+    }, {
+      "id" : "update-order",
+      "name" : "order",
+      "type" : "IDEMPOTENT",
+      "rt" : "#order-representation"
+    }, {
+      "id" : "get-order",
+      "name" : "order",
+      "type" : "SAFE",
+      "rt" : "#order-representation"
+    }, {
+      "id" : "delete-order",
+      "name" : "order",
+      "type" : "IDEMPOTENT",
+      "rt" : "#order-representation"
+    }, {
+      "name" : "findByCustomerId",
+      "type" : "SAFE",
+      "descriptors" : [ {
+        "name" : "custId",
+        "type" : "SEMANTIC"
+      } ]
+    } ]
+  }
+}
