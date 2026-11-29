@@ -21,7 +21,7 @@ class Docker:
 
     def get_container_ip(self, ctr_name):
         command = ['docker', 'inspect',
-                   '--format', '\'{{.NetworkSettings.IPAddress}}\'',
+                   '--format', '\'{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}\'',
                    ctr_name]
         return re.sub(r'[^0-9.]*', '', self.execute(command))
 

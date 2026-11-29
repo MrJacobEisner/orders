@@ -1,28 +1,55 @@
-[![Build Status](https://travis-ci.org/microservices-demo/orders.svg?branch=master)](https://travis-ci.org/microservices-demo/orders) [![Coverage Status](https://coveralls.io/repos/github/microservices-demo/orders/badge.svg?branch=master)](https://coveralls.io/github/microservices-demo/orders?branch=master)
-[![](https://images.microbadger.com/badges/image/weaveworksdemos/orders.svg)](http://microbadger.com/images/weaveworksdemos/orders "Get your own image badge on microbadger.com")
+[![ci](https://github.com/MrJacobEisner/orders/actions/workflows/main.yaml/badge.svg)](https://github.com/MrJacobEisner/orders/actions/workflows/main.yaml)
 
-# DEPRECATED: orders
+# orders
 A microservices-demo service that provides ordering capabilities.
 
-This build is built, tested and released by travis.
+This is a Rust rewrite of the original Spring Boot service. It is a drop-in replacement for
+`weaveworksdemos/orders`: same port, routes, status codes, headers, Spring Data REST (HAL)
+JSON, MongoDB database/collection/document layout, and `/health` + `/metrics` endpoints.
 
 # API Spec
 
 Checkout the API Spec [here](http://microservices-demo.github.io/api/index?url=https://raw.githubusercontent.com/microservices-demo/orders/master/api-spec/orders.json)
 
+| Method | Path | Description |
+| --- | --- | --- |
+| `POST` | `/orders` | Create an order from `customer`, `address`, `card` and `items` URIs (201) |
+| `GET` | `/orders?page=&size=&sort=` | Paged HAL list (`_embedded.customerOrders`) |
+| `GET`/`DELETE` | `/orders/{id}` | Single order |
+| `GET` | `/orders/search/customerId?custId=` | Orders for a customer |
+| `GET` | `/`, `/orders/search`, `/profile`, `/profile/orders` | Spring Data REST metadata |
+| `GET` | `/health` | Service and `orders-db` health |
+| `GET` | `/metrics` | Prometheus metrics (`request_duration_seconds`, `process_*`) |
+
 # Build
 
-## Jar
-`mvn -DskipTests package`
+## Binary
+`cargo build --release`
 
 ## Docker
-`GROUP=weaveworksdemos COMMIT=test ./scripts/build.sh`
+`docker build -t weaveworksdemos/orders .` (or `GROUP=weaveworksdemos COMMIT=test ./scripts/build.sh`)
 
 # Test
-`./test/test.sh < python testing file >`. For example: `./test/test.sh unit.py`
+```
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+Container/API contract test (Dredd): `./test/test.sh container.py --tag <tag>`
 
 # Run
-`mvn spring-boot:run`
+`cargo run -- --port=8082 --db=localhost`
+
+Configuration (flags `--key=value` or environment variables, same names as the Java service):
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `port` | `8082` (`80` in the image) | HTTP listen port |
+| `db` | `orders-db` | MongoDB host (`mongodb://<db>:27017/data`) |
+| `spring.data.mongodb.uri` | | Full MongoDB URI override |
+| `domain` | | Domain suffix for `payment` / `shipping` hosts |
+| `http.timeout` | `5` | Downstream call timeout in seconds |
+| `proxy.host` / `proxy.port` | | Optional HTTP proxy for downstream calls |
 
 # Use
 `curl http://localhost:8082`
