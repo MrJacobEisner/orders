@@ -1,4 +1,12 @@
 #!/usr/bin/env bash
+#
+# Build the orders Docker image (multi-stage: compiles the Rust crate inside Docker).
+#
+#   GROUP=weaveworksdemos COMMIT=test ./scripts/build.sh
+#
+# Extra `docker build` arguments can be passed through DOCKER_BUILD_ARGS, e.g. for a
+# TLS-intercepting proxy:
+#   DOCKER_BUILD_ARGS="--network host --build-arg HTTPS_PROXY=$HTTPS_PROXY --secret id=ca,src=/path/ca.crt"
 
 IMAGE=orders
 
@@ -16,17 +24,17 @@ if [[ -z "$COMMIT" ]] ; then
     exit 1
 fi
 
-if [[ "$(uname)" == "Darwin" ]]; then
+if [[ "$(uname)" == "Darwin" ]] || docker info >/dev/null 2>&1; then
     DOCKER_CMD=docker
 else
     DOCKER_CMD="sudo docker"
 fi
-CODE_DIR=$(cd $SCRIPT_DIR/..; pwd)
-echo $CODE_DIR
-$DOCKER_CMD run --rm -v $HOME/.m2:/root/.m2 -v $CODE_DIR:/usr/src/mymaven -w /usr/src/mymaven maven:3.2-jdk-8 mvn -DskipTests package
-
-cp -r $CODE_DIR/docker $CODE_DIR/target/docker/
-cp -r $CODE_DIR/target/*.jar $CODE_DIR/target/docker/${IMAGE}
+CODE_DIR=$(cd "$SCRIPT_DIR/.."; pwd)
+echo "$CODE_DIR"
 
 REPO=${GROUP}/${IMAGE}
-    $DOCKER_CMD build -t ${REPO}:${COMMIT} $CODE_DIR/target/docker/${IMAGE};
+# shellcheck disable=SC2086
+DOCKER_BUILDKIT=1 $DOCKER_CMD build ${DOCKER_BUILD_ARGS} \
+    -f "$CODE_DIR/docker/${IMAGE}/Dockerfile" \
+    -t "${REPO}:${COMMIT}" \
+    "$CODE_DIR"
