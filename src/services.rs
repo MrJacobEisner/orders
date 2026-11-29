@@ -106,12 +106,18 @@ impl Downstream {
         self.get_resource(uri).await
     }
 
+    // As with Spring HATEOAS `Resource<T>`, a top-level resource's `id` is not bound to the
+    // content (it is claimed by the resource itself); embedded ids are kept.
     pub async fn address(&self, uri: &str) -> Result<Resource<Address>, CallError> {
-        self.get_resource(uri).await
+        let mut resource: Resource<Address> = self.get_resource(uri).await?;
+        resource.content.id = None;
+        Ok(resource)
     }
 
     pub async fn card(&self, uri: &str) -> Result<Resource<Card>, CallError> {
-        self.get_resource(uri).await
+        let mut resource: Resource<Card> = self.get_resource(uri).await?;
+        resource.content.id = None;
+        Ok(resource)
     }
 
     pub async fn items(&self, uri: &str) -> Result<Vec<Item>, CallError> {

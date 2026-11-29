@@ -13,7 +13,6 @@ pub const ENTITY_CLASS: &str = "works.weave.socks.orders.entities.CustomerOrder"
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Address {
-    #[serde(skip_deserializing)]
     pub id: Option<String>,
     pub number: Option<String>,
     pub street: Option<String>,
@@ -25,7 +24,6 @@ pub struct Address {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Card {
-    #[serde(skip_deserializing)]
     pub id: Option<String>,
     pub long_num: Option<String>,
     pub expires: Option<String>,
@@ -418,6 +416,19 @@ fn customer_from_doc(d: &Document) -> Customer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn embedded_customer_addresses_and_cards_keep_their_ids() {
+        let customer: Customer = serde_json::from_value(json!({
+            "id": "c1",
+            "addresses": [{"id": "a1", "street": "Main"}],
+            "cards": [{"id": "k1", "longNum": "1234"}],
+        }))
+        .unwrap();
+        assert_eq!(customer.id, None);
+        assert_eq!(customer.addresses[0].id.as_deref(), Some("a1"));
+        assert_eq!(customer.cards[0].id.as_deref(), Some("k1"));
+    }
     use chrono::TimeZone;
 
     fn sample() -> CustomerOrder {
