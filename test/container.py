@@ -49,7 +49,7 @@ class OrdersContainerTest(unittest.TestCase):
         self.users_mock.start_container()
         self.payment_mock.start_container()
         self.shipping_mock.start_container()
-        Docker().start_container(container_name=self.mongo_container_name, image="mongo", host="orders-db")
+        Docker().start_container(container_name=self.mongo_container_name, image="mongo:3.4", host="orders-db")
 
         command = ['docker', 'run',
                    '-d',
