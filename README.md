@@ -20,7 +20,7 @@ The binary defaults to port 8082. The image sets port 80 for Sock Shop service d
 | `SHIPPING_URL` | `http://shipping/shipping`, with the configured DNS suffix if any |
 | `HTTP_TIMEOUT` | 5 seconds per upstream HTTP request |
 
-The checkout links must resolve to the configured user and carts origins. The legacy lowercase `db`, `domain`, and `port` environment variables remain supported. Existing Spring Data documents in the `customerOrder` collection remain readable, including ObjectIds and BSON dates. For deployments still on MongoDB 3.4, first migrate the orders collection to a supported MongoDB release using a tested data upgrade or export/import. The integration environment uses MongoDB 7.0.
+The checkout links must resolve to the configured user and carts origins. The legacy lowercase `db`, `domain`, and `port` environment variables remain supported for the binary. The image sets uppercase `PORT=80`. Existing Spring Data documents in the `customerOrder` collection remain readable, including ObjectIds and BSON dates. For deployments still on MongoDB 3.4, first migrate the orders collection to a supported MongoDB release using a tested data upgrade or export/import. The integration environment uses MongoDB 7.0.
 
 `GET /health` reports the orders service and MongoDB status. `GET /metrics` serves the Prometheus `http_request_duration_seconds` histogram.
 
