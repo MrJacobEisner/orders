@@ -9,8 +9,9 @@ on:
   pull_request:
     branches:
       - "*"  # run for branches
-    tags:
-      - "*"  # run for tags
+
+env:
+  CARGO_TERM_COLOR: always
 
 jobs:
   test:
@@ -19,71 +20,77 @@ jobs:
       GROUP: weaveworksdemos
       COMMIT: ${{ github.sha }}
       REPO: orders
+    services:
+      mongo:
+        image: mongo:4.4
+        ports:
+          - 27017:27017
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
 
-      - name: Set up JDK 1.8
-        uses: actions/setup-java@v1
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
         with:
-          java-version: 1.8
+          components: rustfmt, clippy
 
-      - name: Cache Maven packages
-        uses: actions/cache@v2
-        with:
-          path: ~/.m2
-          key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
-          restore-keys: ${{ runner.os }}-m2
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
 
-      - name: Build with Maven
-        run: mvn -B -DskipTests package --file pom.xml
+      - name: Format
+        run: cargo fmt --all -- --check
 
-      - name: Unit Tests
-        run: mvn -q test
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
 
-      - name: Integration Tests
-        run: mvn integration-test
+      - name: Unit and integration tests (incl. MongoDB)
+        env:
+          ORDERS_TEST_MONGO_URI: mongodb://127.0.0.1:27017/orders_test
+        run: cargo test --locked
 
       # Build docker image for service
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Build docker image
-        uses: docker/build-push-action@v1
+        uses: docker/build-push-action@v6
         with:
+          context: .
+          file: docker/orders/Dockerfile
           push: false
-          dockerfile: docker/orders/Dockerfile.github
-          repository: ${{ env.GROUP }}/${{ env.REPO }}
-          tag_with_ref: true
-          tag_with_sha: true
-          tags: ${{ github.sha }}
+          load: true
+          tags: |
+            ${{ env.GROUP }}/${{ env.REPO }}:${{ github.sha }}
 
-      # Build docker image for mock service
-      - name: Build mock docker image
-        uses: docker/build-push-action@v1
-        with:
-          push: false
-          path: test/json-server/
-          dockerfile: test/json-server/Dockerfile
-          repository: weaveworksdemos/json-server
-          tags: latest
-          
-      # Run simple test against built container
-      - name: Test docker image
-        env:
-          DOCKER_BUILDKIT: 1
-        run: ./test/test.sh container.py --tag ${GITHUB_SHA}
-
-      # Upload coverage results to coveralls
-      - name: Submit Coveralls
-        env:
-          COVERALLS_TOKEN: ${{ secrets.COVERALLS_TOKEN }}
-        run: mvn -DrepoToken=${COVERALLS_TOKEN} -DserviceJobId=${GITHUB_RUN_ID} -Dbranch=${GITHUB_REF} -DpullRequest=${GITHUB_HEAD_REF} -DserviceName=GITHUB verify jacoco:report coveralls:report
+      - name: Smoke test docker image
+        run: |
+          docker network create orders-ci
+          docker run -d --name orders-db --network orders-ci mongo:4.4
+          docker run -d --name orders --network orders-ci -p 8082:80 \
+            --read-only --cap-drop all --cap-add NET_BIND_SERVICE \
+            ${GROUP}/${REPO}:${COMMIT}
+          for i in $(seq 1 30); do
+            if curl -fs http://localhost:8082/health | grep -q '"orders-db","status":"OK"'; then break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:8082/health
+          curl -fsS http://localhost:8082/orders
+          curl -fsS http://localhost:8082/metrics | grep -q request_duration_seconds
 
       # Push to dockerhub
-      - name: Push to Docker Hub
-        uses: docker/build-push-action@v1
+      - name: Login to Docker Hub
         if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/master'
+        uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKER_USER }}
           password: ${{ secrets.DOCKER_PASS }}
-          dockerfile: docker/orders/Dockerfile.github
-          repository: ${{ env.GROUP }}/${{ env.REPO }}
-          tag_with_ref: true
-          tag_with_sha: true
+
+      - name: Push to Docker Hub
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/master'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/orders/Dockerfile
+          push: true
+          tags: |
+            ${{ env.GROUP }}/${{ env.REPO }}:${{ github.sha }}
+            ${{ env.GROUP }}/${{ env.REPO }}:${{ github.ref_name }}

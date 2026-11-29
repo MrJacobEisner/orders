@@ -35,6 +35,9 @@ _testmain.go
 *.exe
 *.test
 *.prof
+### Rust
+/target/
+
 ### Java template
 /target/
 *.class
@@ -117,3 +120,8 @@ weave-ecs-demo-key.pem
 
 # Ignore jar files
 orders.jar
+
+
+# Added by cargo
+
+/target

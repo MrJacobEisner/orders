@@ -1,0 +1,44 @@
+{
+  "customerId" : "6b0b7826ee11cb00011ace3b",
+  "customer" : {
+    "firstName" : "Verify",
+    "lastName" : "User",
+    "username" : "verify1795913766",
+    "addresses" : [ ],
+    "cards" : [ ]
+  },
+  "address" : {
+    "number" : "12",
+    "street" : "Main St",
+    "city" : "London",
+    "postcode" : "N1 1AA",
+    "country" : "UK"
+  },
+  "card" : {
+    "longNum" : "4111111111111111",
+    "expires" : "12/30",
+    "ccv" : "123"
+  },
+  "items" : [ {
+    "itemId" : "3395a43e-2d88-40de-b95f-e00e1502085b",
+    "quantity" : 2,
+    "unitPrice" : 18.0
+  }, {
+    "itemId" : "510a0d7e-8e83-4193-b483-e27e09ddc34d",
+    "quantity" : 1,
+    "unitPrice" : 15.0
+  } ],
+  "shipment" : {
+    "name" : "6b0b7826ee11cb00011ace3b"
+  },
+  "date" : "2026-11-29T00:56:08.744+0000",
+  "total" : 55.989998,
+  "_links" : {
+    "self" : {
+      "href" : "http://orders/orders/6b0b7828c24b03ae4589dcf1"
+    },
+    "order" : {
+      "href" : "http://orders/orders/6b0b7828c24b03ae4589dcf1"
+    }
+  }
+}
