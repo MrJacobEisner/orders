@@ -1,0 +1,12 @@
+java idle-mem-after-warmup=317MiB
+java  search         c=50  rps=182.42    p50=203   p90=568   p99=1056  max=1792   failed=0 non2xx=0 peakmem=335.9MiB
+java  get-by-id      c=50  rps=417.99    p50=98    p90=220   p99=453   max=786    failed=0 non2xx=0 peakmem=340MiB
+java  list-page      c=50  rps=73.73     p50=585   p90=1234  p99=2184  max=3212   failed=0 non2xx=0 peakmem=341MiB
+java  post-order     c=20  rps=80.48     p50=228   p90=405   p99=636   max=932    failed=0 non2xx=0 peakmem=356.5MiB
+java idle-mem-after-load=347.6MiB
+rust idle-mem-after-warmup=4.176MiB
+rust  search         c=50  rps=2502.23   p50=18    p90=29    p99=47    max=208    failed=0 non2xx=0 peakmem=6.875MiB
+rust  get-by-id      c=50  rps=4528.62   p50=10    p90=15    p99=22    max=203    failed=0 non2xx=0 peakmem=6.672MiB
+rust  list-page      c=50  rps=1037.16   p50=44    p90=64    p99=100   max=330    failed=0 non2xx=0 peakmem=7.34MiB
+rust  post-order     c=20  rps=288.68    p50=63    p90=110   p99=213   max=483    failed=0 non2xx=0 peakmem=10.74MiB
+rust idle-mem-after-load=9.582MiB

@@ -1,0 +1,39 @@
+[package]
+name = "orders"
+version = "0.5.0"
+edition = "2021"
+description = "Sock Shop orders service (Rust drop-in replacement for the Java/Spring Boot implementation)"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "orders"
+path = "src/lib.rs"
+
+[[bin]]
+name = "orders"
+path = "src/main.rs"
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "time"] }
+mongodb = "3"
+futures-util = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+uuid = { version = "1", features = ["v4"] }
+prometheus = { version = "0.14", features = ["process"] }
+url = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

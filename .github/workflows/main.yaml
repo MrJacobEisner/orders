@@ -3,87 +3,63 @@ name: ci
 on:
   push:
     branches:
-      - "*"  # run for branches
+      - "*"
     tags:
-      - "*"  # run for tags
+      - "*"
   pull_request:
     branches:
-      - "*"  # run for branches
-    tags:
-      - "*"  # run for tags
+      - "*"
 
 jobs:
   test:
     runs-on: ubuntu-latest
     env:
       GROUP: weaveworksdemos
-      COMMIT: ${{ github.sha }}
       REPO: orders
+    services:
+      mongo:
+        image: mongo:4.4
+        ports:
+          - 27017:27017
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
 
-      - name: Set up JDK 1.8
-        uses: actions/setup-java@v1
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
         with:
-          java-version: 1.8
+          components: clippy, rustfmt
 
-      - name: Cache Maven packages
-        uses: actions/cache@v2
-        with:
-          path: ~/.m2
-          key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
-          restore-keys: ${{ runner.os }}-m2
+      - uses: Swatinem/rust-cache@v2
 
-      - name: Build with Maven
-        run: mvn -B -DskipTests package --file pom.xml
+      - name: Format
+        run: cargo fmt --check
 
-      - name: Unit Tests
-        run: mvn -q test
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
 
-      - name: Integration Tests
-        run: mvn integration-test
+      - name: Tests (unit, route and MongoDB integration)
+        env:
+          ORDERS_TEST_MONGO: 127.0.0.1:27017
+        run: cargo test --locked
 
-      # Build docker image for service
       - name: Build docker image
-        uses: docker/build-push-action@v1
-        with:
-          push: false
-          dockerfile: docker/orders/Dockerfile.github
-          repository: ${{ env.GROUP }}/${{ env.REPO }}
-          tag_with_ref: true
-          tag_with_sha: true
-          tags: ${{ github.sha }}
+        run: docker build -t ${GROUP}/${REPO}:${GITHUB_SHA} .
 
-      # Build docker image for mock service
-      - name: Build mock docker image
-        uses: docker/build-push-action@v1
-        with:
-          push: false
-          path: test/json-server/
-          dockerfile: test/json-server/Dockerfile
-          repository: weaveworksdemos/json-server
-          tags: latest
-          
-      # Run simple test against built container
-      - name: Test docker image
-        env:
-          DOCKER_BUILDKIT: 1
-        run: ./test/test.sh container.py --tag ${GITHUB_SHA}
+      - name: Smoke test image under compose security settings
+        run: |
+          docker run -d --name orders --cap-drop all --cap-add NET_BIND_SERVICE --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid -p 8082:80 ${GROUP}/${REPO}:${GITHUB_SHA}
+          for i in $(seq 1 20); do curl -sf http://localhost:8082/health && break; sleep 1; done
+          curl -sf http://localhost:8082/health
+          docker rm -f orders
 
-      # Upload coverage results to coveralls
-      - name: Submit Coveralls
-        env:
-          COVERALLS_TOKEN: ${{ secrets.COVERALLS_TOKEN }}
-        run: mvn -DrepoToken=${COVERALLS_TOKEN} -DserviceJobId=${GITHUB_RUN_ID} -Dbranch=${GITHUB_REF} -DpullRequest=${GITHUB_HEAD_REF} -DserviceName=GITHUB verify jacoco:report coveralls:report
-
-      # Push to dockerhub
       - name: Push to Docker Hub
-        uses: docker/build-push-action@v1
         if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/master'
-        with:
-          username: ${{ secrets.DOCKER_USER }}
-          password: ${{ secrets.DOCKER_PASS }}
-          dockerfile: docker/orders/Dockerfile.github
-          repository: ${{ env.GROUP }}/${{ env.REPO }}
-          tag_with_ref: true
-          tag_with_sha: true
+        env:
+          DOCKER_USER: ${{ secrets.DOCKER_USER }}
+          DOCKER_PASS: ${{ secrets.DOCKER_PASS }}
+        run: |
+          echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
+          docker tag ${GROUP}/${REPO}:${GITHUB_SHA} ${GROUP}/${REPO}:latest
+          docker push ${GROUP}/${REPO}:${GITHUB_SHA}
+          docker push ${GROUP}/${REPO}:latest
