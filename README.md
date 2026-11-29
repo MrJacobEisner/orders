@@ -1,31 +1,27 @@
-[![Build Status](https://travis-ci.org/microservices-demo/orders.svg?branch=master)](https://travis-ci.org/microservices-demo/orders) [![Coverage Status](https://coveralls.io/repos/github/microservices-demo/orders/badge.svg?branch=master)](https://coveralls.io/github/microservices-demo/orders?branch=master)
-[![](https://images.microbadger.com/badges/image/weaveworksdemos/orders.svg)](http://microbadger.com/images/weaveworksdemos/orders "Get your own image badge on microbadger.com")
+# Sock Shop Orders
 
-# DEPRECATED: orders
-A microservices-demo service that provides ordering capabilities.
+The Rust orders service creates an order from the customer's details and cart, authorizes payment, submits the shipment, and persists the result in MongoDB. See [the HTTP specification](api-spec/orders.json).
 
-This build is built, tested and released by travis.
+```sh
+cargo test --locked
+docker build -f docker/orders/Dockerfile -t sock-shop-orders .
+```
 
-# API Spec
+The binary defaults to port 8082. The image sets port 80 for Sock Shop service discovery.
 
-Checkout the API Spec [here](http://microservices-demo.github.io/api/index?url=https://raw.githubusercontent.com/microservices-demo/orders/master/api-spec/orders.json)
+| Environment variable | Default |
+| --- | --- |
+| `PORT` | `8082` for the binary, `80` for the container |
+| `MONGO_URI` | `mongodb://orders-db:27017/data` |
+| `DOMAIN` | No DNS suffix |
+| `USERS_ORIGIN` | `http://user`, with the configured DNS suffix if any |
+| `CARTS_ORIGIN` | `http://carts`, with the configured DNS suffix if any |
+| `PAYMENT_URL` | `http://payment/paymentAuth`, with the configured DNS suffix if any |
+| `SHIPPING_URL` | `http://shipping/shipping`, with the configured DNS suffix if any |
+| `HTTP_TIMEOUT` | 5 seconds per upstream HTTP request |
 
-# Build
+The checkout links must resolve to the configured user and carts origins. The legacy lowercase `db`, `domain`, and `port` environment variables remain supported. Existing Spring Data documents in the `customerOrder` collection remain readable, including ObjectIds and BSON dates. For deployments still on MongoDB 3.4, first migrate the orders collection to a supported MongoDB release using a tested data upgrade or export/import. The integration environment uses MongoDB 7.0.
 
-## Jar
-`mvn -DskipTests package`
+`GET /health` reports the orders service and MongoDB status. `GET /metrics` serves the Prometheus `http_request_duration_seconds` histogram.
 
-## Docker
-`GROUP=weaveworksdemos COMMIT=test ./scripts/build.sh`
-
-# Test
-`./test/test.sh < python testing file >`. For example: `./test/test.sh unit.py`
-
-# Run
-`mvn spring-boot:run`
-
-# Use
-`curl http://localhost:8082`
-
-# Push
-`GROUP=weaveworksdemos COMMIT=test ./scripts/push.sh`
+Order creation still coordinates three independent services. A failure after successful payment or shipping may require reconciliation before retrying.

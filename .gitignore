@@ -117,3 +117,6 @@ weave-ecs-demo-key.pem
 
 # Ignore jar files
 orders.jar
+
+# Cargo and local containers
+/target/
