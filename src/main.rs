@@ -1,5 +1,5 @@
 use orders::app::{router, AppState};
-use orders::config::Config;
+use orders::config::{redact_credentials, Config};
 use orders::mongo::{MongoClient, MongoUri};
 use orders::services::Downstream;
 use orders::store::MongoStore;
@@ -27,7 +27,7 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", config.port))
         .await
         .unwrap_or_else(|e| panic!("cannot listen on port {}: {e}", config.port));
-    tracing::info!(port = config.port, mongo = %config.mongo_uri, "orders service started");
+    tracing::info!(port = config.port, mongo = %redact_credentials(&config.mongo_uri), "orders service started");
     axum::serve(listener, router(state))
         .with_graceful_shutdown(shutdown_signal())
         .await

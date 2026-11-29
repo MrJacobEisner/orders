@@ -85,6 +85,18 @@ fn normalise(key: &str) -> String {
     key.to_ascii_lowercase().replace(['.', '-'], "_")
 }
 
+/// The URI with any `user:password@` userinfo masked, for logging.
+pub fn redact_credentials(uri: &str) -> String {
+    let Some((scheme, rest)) = uri.split_once("://") else {
+        return uri.to_string();
+    };
+    let authority_end = rest.find('/').unwrap_or(rest.len());
+    match rest[..authority_end].rfind('@') {
+        Some(at) => format!("{scheme}://***@{}", &rest[at + 1..]),
+        None => uri.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -118,5 +130,17 @@ mod tests {
         assert_eq!(c.payment_uri(), "http://payment.svc.local/paymentAuth");
         assert_eq!(c.http_timeout, Duration::from_secs(9));
         assert_eq!(c.proxy.as_deref(), Some("http://squid:80"));
+    }
+
+    #[test]
+    fn redacts_mongo_credentials() {
+        assert_eq!(
+            redact_credentials("mongodb://admin:s3cret@orders-db:27017/data"),
+            "mongodb://***@orders-db:27017/data"
+        );
+        assert_eq!(
+            redact_credentials("mongodb://orders-db:27017/data"),
+            "mongodb://orders-db:27017/data"
+        );
     }
 }
